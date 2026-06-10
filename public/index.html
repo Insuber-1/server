@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>📁 File Server</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="container">
+  <h1>📁 File Server</h1>
+
+  <div class="folder-tabs" id="folderTabs"></div>
+
+  <div class="search-wrap">
+    <input id="search" type="text" placeholder="🔍 ค้นหาไฟล์...">
+  </div>
+
+  <div class="file-grid" id="fileGrid"></div>
+</div>
+
+<!-- Modal Preview -->
+<div id="modal" class="modal" onclick="closeModal()">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <img id="modalImg" src="" alt="">
+    <div id="modalName" class="modal-name"></div>
+  </div>
+</div>
+
+<script>
+let currentFolder = '';
+let allFiles = [];
+
+async function loadFolders() {
+  const folders = await fetch('/folders').then(r => r.json());
+  const tabs = document.getElementById('folderTabs');
+  tabs.innerHTML = '';
+  ['', ...folders].forEach(f => {
+    const btn = document.createElement('button');
+    btn.className = 'tab-btn' + (f === currentFolder ? ' active' : '');
+    btn.textContent = f === '' ? '🏠 Root' : '📂 ' + f;
+    btn.onclick = () => { currentFolder = f; loadFolders(); loadFiles(); };
+    tabs.appendChild(btn);
+  });
+}
+
+async function loadFiles() {
+  const url = '/files' + (currentFolder ? '?folder=' + encodeURIComponent(currentFolder) : '');
+  allFiles = await fetch(url).then(r => r.json());
+  renderFiles(allFiles);
+}
+
+function renderFiles(files) {
+  const q = document.getElementById('search').value.toLowerCase();
+  const filtered = q ? files.filter(f => f.name.toLowerCase().includes(q)) : files;
+  const grid = document.getElementById('fileGrid');
+  grid.innerHTML = '';
+
+  if (!filtered.length) {
+    grid.innerHTML = '<p class="empty">ไม่มีไฟล์</p>';
+    return;
+  }
+
+  filtered.forEach(f => {
+    const isImg = /\.(jpg|jpeg|png|gif|webp|svg)$/i.test(f.name);
+    const dlUrl = `/download/${encodeURIComponent(f.name)}` + (f.folder ? `?folder=${encodeURIComponent(f.folder)}` : '');
+    const rawUrl = `/uploads/${f.folder ? f.folder + '/' : ''}${encodeURIComponent(f.name)}`;
+
+    const card = document.createElement('div');
+    card.className = 'file-card';
+    card.innerHTML = `
+      ${isImg
+        ? `<img src="${rawUrl}" class="thumb" onclick="openModal('${rawUrl}','${f.name}')">`
+        : '<div class="file-icon">📄</div>'}
+      <div class="file-name" title="${f.name}">${f.name}</div>
+      <div class="file-meta">${fmtSize(f.size)} · ${fmtDate(f.mtime)}</div>
+      <div class="file-actions">
+        <a href="${dlUrl}" class="btn-dl">⬇️ ดาวน์โหลด</a>
+        <button class="btn-copy" onclick="copyLink('${location.origin}${dlUrl}')">📋</button>
+      </div>`;
+    grid.appendChild(card);
+  });
+}
+
+function fmtSize(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+  return (b/1048576).toFixed(2) + ' MB';
+}
+function fmtDate(d) {
+  const dt = new Date(d);
+  return dt.toLocaleDateString('th-TH') + ' ' + dt.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
+}
+function copyLink(url) {
+  navigator.clipboard.writeText(url).then(() => toast('✅ คัดลอกลิงก์แล้ว'));
+}
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2500);
+}
+function openModal(src, name) {
+  document.getElementById('modalImg').src = src;
+  document.getElementById('modalName').textContent = name;
+  document.getElementById('modal').classList.add('show');
+}
+function closeModal() { document.getElementById('modal').classList.remove('show'); }
+
+document.getElementById('search').addEventListener('input', () => renderFiles(allFiles));
+
+loadFolders();
+loadFiles();
+</script>
+</body>
+</html>

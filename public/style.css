@@ -1,0 +1,194 @@
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Segoe UI', sans-serif;
+  background: #0d0d0d;
+  color: #e0e0e0;
+  min-height: 100vh;
+}
+
+.container {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+h1 { font-size: 1.8rem; margin-bottom: 20px; }
+h2 { font-size: 1.1rem; margin-bottom: 12px; color: #aaa; }
+
+/* CARD */
+.card {
+  background: #1a1a1a;
+  border: 1px solid #2a2a2a;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 18px;
+}
+
+/* STORAGE BAR */
+.storage-bar-wrap { margin-bottom: 18px; }
+.storage-label { font-size: 0.85rem; color: #888; margin-bottom: 6px; }
+.storage-bar {
+  height: 8px; background: #2a2a2a; border-radius: 99px; overflow: hidden;
+}
+.storage-fill {
+  height: 100%; background: #00e5ff; border-radius: 99px;
+  transition: width 0.5s ease, background 0.3s;
+  width: 0%;
+}
+
+/* FOLDER TABS */
+.folder-tabs {
+  display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0;
+}
+.tab-btn {
+  padding: 6px 14px; border-radius: 20px;
+  border: 1px solid #333; background: #1e1e1e; color: #ccc;
+  cursor: pointer; font-size: 0.85rem; transition: all 0.2s;
+}
+.tab-btn:hover { border-color: #00e5ff; color: #00e5ff; }
+.tab-btn.active { background: #00e5ff20; border-color: #00e5ff; color: #00e5ff; }
+
+/* SEARCH */
+.search-wrap { margin-bottom: 18px; }
+.search-wrap input {
+  width: 100%; padding: 10px 14px; border-radius: 8px;
+  background: #1a1a1a; border: 1px solid #333; color: #fff;
+  font-size: 0.95rem;
+}
+.search-wrap input:focus { outline: none; border-color: #00e5ff; }
+
+/* FILE GRID */
+.file-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 14px;
+}
+.file-card {
+  background: #1e1e1e;
+  border: 1px solid #2a2a2a;
+  border-radius: 10px;
+  padding: 12px;
+  text-align: center;
+  transition: border-color 0.2s;
+}
+.file-card:hover { border-color: #444; }
+.thumb {
+  width: 100%; aspect-ratio: 1/1; object-fit: cover;
+  border-radius: 6px; cursor: zoom-in; margin-bottom: 8px;
+}
+.file-icon { font-size: 2.5rem; margin-bottom: 8px; }
+.file-name {
+  font-size: 0.78rem; color: #ccc;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  margin-bottom: 4px;
+}
+.file-meta { font-size: 0.7rem; color: #555; margin-bottom: 8px; }
+.file-actions { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.btn-dl, .btn-copy, .btn-del {
+  padding: 4px 8px; border-radius: 6px; border: none;
+  cursor: pointer; font-size: 0.85rem; text-decoration: none;
+  background: #2a2a2a; color: #ccc;
+}
+.btn-dl:hover { background: #0af; color: #000; }
+.btn-copy:hover { background: #444; }
+.btn-del:hover { background: #c00; color: #fff; }
+
+/* MODAL */
+.modal {
+  display: none; position: fixed; inset: 0;
+  background: #000a; z-index: 100; align-items: center; justify-content: center;
+}
+.modal.show { display: flex; }
+.modal-box {
+  background: #1a1a1a; border-radius: 12px; padding: 20px;
+  max-width: 90vw; max-height: 90vh; position: relative;
+  text-align: center;
+}
+.modal-box img { max-width: 80vw; max-height: 70vh; border-radius: 8px; }
+.modal-close {
+  position: absolute; top: 10px; right: 12px;
+  background: none; border: none; color: #fff; font-size: 1.2rem; cursor: pointer;
+}
+.modal-name { margin-top: 10px; color: #aaa; font-size: 0.85rem; }
+
+/* TOAST */
+.toast {
+  position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+  background: #222; color: #fff; padding: 10px 20px; border-radius: 20px;
+  z-index: 200; font-size: 0.9rem; animation: fadeIn 0.2s;
+}
+@keyframes fadeIn { from { opacity: 0; transform: translateX(-50%) translateY(10px); } }
+
+/* INPUTS */
+input[type="text"], input[type="password"], input[type="number"] {
+  padding: 9px 12px; border-radius: 8px;
+  background: #111; border: 1px solid #333; color: #fff;
+  font-size: 0.9rem; width: 100%;
+}
+input:focus { outline: none; border-color: #00e5ff; }
+
+button {
+  padding: 9px 16px; border-radius: 8px; border: none;
+  background: #00e5ff20; border: 1px solid #00e5ff44;
+  color: #00e5ff; cursor: pointer; font-size: 0.9rem; margin-top: 8px;
+  transition: background 0.2s;
+}
+button:hover { background: #00e5ff33; }
+
+label { display: block; font-size: 0.8rem; color: #888; margin-top: 10px; margin-bottom: 4px; }
+
+/* CONFIG GRID */
+.config-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
+@media (max-width: 500px) { .config-grid { grid-template-columns: 1fr; } }
+
+/* INLINE ROW */
+.row-inline { display: flex; gap: 8px; align-items: center; }
+.row-inline input { flex: 1; }
+.row-inline button { margin-top: 0; white-space: nowrap; }
+
+/* PROGRESS */
+.progress-wrap { margin-top: 10px; }
+.progress-bar { height: 6px; background: #2a2a2a; border-radius: 99px; overflow: hidden; }
+.progress-fill { height: 100%; background: #00e5ff; border-radius: 99px; transition: width 0.3s; width: 0%; }
+
+/* EMPTY */
+.empty { color: #444; text-align: center; padding: 30px; font-size: 0.9rem; }
+
+a { color: inherit; text-decoration: none; }
+
+/* DROP ZONE */
+.drop-zone {
+  border: 2px dashed #333; border-radius: 12px;
+  padding: 30px; text-align: center; color: #666;
+  transition: border-color 0.2s, background 0.2s;
+  cursor: default;
+}
+.drop-zone.drag-over { border-color: #0af; background: #0af10; color: #0af; }
+.drop-icon { font-size: 2rem; margin-bottom: 8px; }
+.btn-pick {
+  display: inline-block; margin-top: 10px; padding: 8px 18px;
+  background: #0af20; border: 1px solid #0af55; color: #0af;
+  border-radius: 8px; cursor: pointer; font-size: .85rem;
+}
+.btn-pick:hover { background: #0af35; }
+
+/* QUEUE */
+.queue-row {
+  display: grid;
+  grid-template-columns: 24px 1fr auto 120px 48px 24px;
+  align-items: center; gap: 8px;
+  padding: 6px 0; border-bottom: 1px solid #1e1e1e;
+  font-size: .82rem;
+}
+.q-icon { text-align: center; }
+.q-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #ccc; }
+.q-size { color: #555; white-space: nowrap; }
+.q-bar-wrap { height: 6px; background: #2a2a2a; border-radius: 99px; overflow: hidden; }
+.q-bar { height: 100%; background: #0af; border-radius: 99px; width: 0%; transition: width .3s; }
+.q-pct { color: #555; font-size: .75rem; text-align: right; }
+.q-del {
+  background: none; border: none; color: #555; cursor: pointer;
+  font-size: .8rem; padding: 0; margin: 0;
+}
+.q-del:hover { color: #f44; }

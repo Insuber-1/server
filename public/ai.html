@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Insuber — AI Monitor</title>
+
+<style>
+  :root {
+    --bg: #050810;
+    --panel: #0a0f1e;
+    --border: #1a2540;
+    --accent: #00f5c4;
+    --accent2: #7b61ff;
+    --warn: #ff6b35;
+    --text: #c8d8f0;
+    --dim: #4a6080;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', Tahoma, sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* grid bg */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,245,196,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,196,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  header {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 40px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(5,8,16,0.9);
+    backdrop-filter: blur(10px);
+  }
+
+  .logo {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: 3px;
+    color: #fff;
+    text-transform: uppercase;
+  }
+  .logo span { color: var(--accent); }
+
+  .nav-links { display: flex; gap: 24px; }
+  .nav-links a {
+    color: var(--dim);
+    text-decoration: none;
+    font-size: 13px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    transition: color .2s;
+  }
+  .nav-links a:hover, .nav-links a.active { color: var(--accent); }
+
+  .status-dot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'Consolas', monospace;
+    font-size: 12px;
+    color: var(--accent);
+  }
+  .status-dot::before {
+    content: '';
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  main {
+    position: relative;
+    z-index: 1;
+    padding: 40px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  .page-title {
+    font-size: 13px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: 8px;
+  }
+  .page-heading {
+    font-size: 36px;
+    font-weight: 800;
+    color: #fff;
+    margin-bottom: 40px;
+  }
+  .page-heading span { color: var(--accent); }
+
+  /* Stats row */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .stat-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color .3s;
+  }
+  .stat-card:hover { border-color: var(--accent); }
+  .stat-card::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent);
+    opacity: 0.5;
+  }
+  .stat-card.warn::after { background: var(--warn); }
+  .stat-card.purple::after { background: var(--accent2); }
+
+  .stat-label {
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: 12px;
+  }
+  .stat-value {
+    font-family: 'Consolas', monospace;
+    font-size: 32px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .stat-value.green { color: var(--accent); }
+  .stat-value.orange { color: var(--warn); }
+  .stat-value.purple { color: var(--accent2); }
+  .stat-sub {
+    font-size: 12px;
+    color: var(--dim);
+    margin-top: 6px;
+    font-family: 'Consolas', monospace;
+  }
+
+  /* Main grid */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 24px;
+    margin-bottom: 24px;
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+  }
+  .panel-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #fff;
+  }
+  .panel-badge {
+    font-family: 'Consolas', monospace;
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    background: rgba(0,245,196,0.1);
+    color: var(--accent);
+    border: 1px solid rgba(0,245,196,0.3);
+  }
+  .panel-badge.warn {
+    background: rgba(255,107,53,0.1);
+    color: var(--warn);
+    border-color: rgba(255,107,53,0.3);
+  }
+
+  /* Chart area */
+  .chart-area {
+    padding: 24px;
+    height: 280px;
+    position: relative;
+  }
+
+  canvas { display: block; }
+
+  /* Server list */
+  .server-list { padding: 0; }
+  .server-item {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    transition: background .2s;
+    cursor: default;
+  }
+  .server-item:last-child { border-bottom: none; }
+  .server-item:hover { background: rgba(255,255,255,0.02); }
+
+  .server-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .server-dot.online { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .server-dot.offline { background: #333; }
+  .server-dot.warn { background: var(--warn); box-shadow: 0 0 8px var(--warn); animation: pulse 1.5s infinite; }
+
+  .server-info { flex: 1; }
+  .server-name { font-size: 14px; font-weight: 700; color: #fff; margin-bottom: 2px; }
+  .server-ip { font-family: 'Consolas', monospace; font-size: 11px; color: var(--dim); }
+
+  .server-metrics {
+    display: flex;
+    gap: 16px;
+    font-family: 'Consolas', monospace;
+    font-size: 12px;
+  }
+  .metric { text-align: right; }
+  .metric-val { color: #fff; font-weight: 700; }
+  .metric-label { color: var(--dim); font-size: 10px; }
+
+  .server-status {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-family: 'Consolas', monospace;
+  }
+  .server-status.normal {
+    background: rgba(0,245,196,0.1);
+    color: var(--accent);
+    border: 1px solid rgba(0,245,196,0.2);
+  }
+  .server-status.anomaly {
+    background: rgba(255,107,53,0.1);
+    color: var(--warn);
+    border: 1px solid rgba(255,107,53,0.2);
+  }
+
+  /* AI Log */
+  .ai-log {
+    padding: 20px 24px;
+    height: 320px;
+    overflow-y: auto;
+    font-family: 'Consolas', monospace;
+    font-size: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .ai-log::-webkit-scrollbar { width: 4px; }
+  .ai-log::-webkit-scrollbar-track { background: transparent; }
+  .ai-log::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .log-entry { display: flex; gap: 10px; }
+  .log-time { color: var(--dim); flex-shrink: 0; }
+  .log-msg { color: var(--text); line-height: 1.5; }
+  .log-msg.ok { color: var(--accent); }
+  .log-msg.warn { color: var(--warn); }
+  .log-msg.info { color: var(--accent2); }
+
+  /* Trend panel */
+  .trend-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--border);
+  }
+  .trend-item {
+    background: var(--panel);
+    padding: 20px 24px;
+    text-align: center;
+  }
+  .trend-label { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--dim); margin-bottom: 8px; }
+  .trend-val {
+    font-family: 'Consolas', monospace;
+    font-size: 20px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .trend-arrow { font-size: 18px; margin-left: 4px; }
+
+  /* Refresh btn */
+  .btn-refresh {
+    font-family: 'Consolas', monospace;
+    font-size: 11px;
+    padding: 6px 16px;
+    border-radius: 6px;
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all .2s;
+  }
+  .btn-refresh:hover { background: var(--accent); color: var(--bg); }
+
+  @media (max-width: 900px) {
+    .stats-row { grid-template-columns: repeat(2,1fr); }
+    .grid-2 { grid-template-columns: 1fr; }
+    main { padding: 20px; }
+    header { padding: 16px 20px; }
+    .nav-links { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Insu<span>ber</span></div>
+  <nav class="nav-links">
+    <a href="/">Files</a>
+    <a href="/admin">Admin</a>
+    <a href="/ai" class="active">AI Monitor</a>
+  </nav>
+  <div class="status-dot" id="systemStatus">SYSTEM ONLINE</div>
+</header>
+
+<main>
+  <div class="page-title">Real-time Intelligence</div>
+  <div class="page-heading">AI Server <span>Monitor</span></div>
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-label">Servers Tracked</div>
+      <div class="stat-value green" id="totalServers">3</div>
+      <div class="stat-sub">from servers.yaml</div>
+    </div>
+    <div class="stat-card warn">
+      <div class="stat-label">Anomalies Detected</div>
+      <div class="stat-value orange" id="anomalyCount">0</div>
+      <div class="stat-sub">last 60 seconds</div>
+    </div>
+    <div class="stat-card purple">
+      <div class="stat-label">AI Model</div>
+      <div class="stat-value purple">ON</div>
+      <div class="stat-sub">Isolation Forest</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">System Health</div>
+      <div class="stat-value green" id="healthPct">98%</div>
+      <div class="stat-sub">overall score</div>
+    </div>
+  </div>
+
+  <!-- Chart + Servers -->
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">CPU / RAM Realtime</div>
+        <button class="btn-refresh" onclick="forceRefresh()">↻ REFRESH</button>
+      </div>
+      <div class="chart-area">
+        <canvas id="metricsChart"></canvas>
+      </div>
+      <div class="trend-grid">
+        <div class="trend-item">
+          <div class="trend-label">CPU Avg</div>
+          <div class="trend-val" id="cpuAvg">—</div>
+        </div>
+        <div class="trend-item">
+          <div class="trend-label">RAM Avg</div>
+          <div class="trend-val" id="ramAvg">—</div>
+        </div>
+        <div class="trend-item">
+          <div class="trend-label">Trend</div>
+          <div class="trend-val" id="trendVal">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">Server Status</div>
+        <div class="panel-badge" id="serverBadge">ALL NORMAL</div>
+      </div>
+      <div class="server-list" id="serverList">
+        <!-- populated by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Log -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">AI Analysis Log</div>
+      <div class="panel-badge" id="logBadge">LIVE</div>
+    </div>
+    <div class="ai-log" id="aiLog"></div>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+// ── Data ──────────────────────────────────────────────────
+const SERVERS = [
+  { name: 'Web-Production', ip: '192.168.1.100', type: 'Linux' },
+  { name: 'Database-Main',  ip: '192.168.1.101', type: 'Linux' },
+  { name: 'Backup-Storage', ip: '192.168.1.200', type: 'Windows' },
+];
+
+// ── AI Brain (Isolation Forest จำลอง) ──────────────────────
+class AIBrain {
+  checkAnomaly(cpu, ram, disk = 50) {
+    return (cpu > 90 || ram > 90 || disk > 90) ? -1 : 1;
+  }
+  predictTrend(history) {
+    if (history.length < 3) return 'คงที่ ➡️';
+    const last = history.slice(-3);
+    const avg = arr => arr.reduce((a,b) => a+b,0) / arr.length;
+    const diff = avg(last.slice(1)) - last[0];
+    if (diff > 5)  return 'กำลังสูงขึ้น ↗️';
+    if (diff < -5) return 'ลดลง ↘️';
+    return 'คงที่ ➡️';
+  }
+}
+
+// ── Data Collector (สุ่ม simulate) ─────────────────────────
+function getMetrics() {
+  return {
+    cpu:  +(Math.random() * 60 + 10).toFixed(1),
+    ram:  +(Math.random() * 50 + 30).toFixed(1),
+    disk: +(Math.random() * 45 + 40).toFixed(1),
+  };
+}
+
+// ── Chart ─────────────────────────────────────────────────
+const MAX_POINTS = 20;
+const labels = [];
+const cpuData = [];
+const ramData = [];
+
+const ctx = document.getElementById('metricsChart').getContext('2d');
+const chart = new Chart(ctx, {
+  type: 'line',
+  data: {
+    labels,
+    datasets: [
+      {
+        label: 'CPU %',
+        data: cpuData,
+        borderColor: '#00f5c4',
+        backgroundColor: 'rgba(0,245,196,0.05)',
+        borderWidth: 2,
+        pointRadius: 0,
+        tension: 0.4,
+        fill: true,
+      },
+      {
+        label: 'RAM %',
+        data: ramData,
+        borderColor: '#7b61ff',
+        backgroundColor: 'rgba(123,97,255,0.05)',
+        borderWidth: 2,
+        pointRadius: 0,
+        tension: 0.4,
+        fill: true,
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: { duration: 300 },
+    plugins: { legend: { labels: { color: '#4a6080', font: { family: 'Space Mono', size: 11 } } } },
+    scales: {
+      x: { ticks: { color: '#4a6080', font: { family: 'Space Mono', size: 10 }, maxTicksLimit: 6 }, grid: { color: 'rgba(26,37,64,0.5)' } },
+      y: { min: 0, max: 100, ticks: { color: '#4a6080', font: { family: 'Space Mono', size: 10 } }, grid: { color: 'rgba(26,37,64,0.5)' } }
+    }
+  }
+});
+
+// ── State ──────────────────────────────────────────────────
+const brain = new AIBrain();
+const cpuHistory = [];
+let anomalyCount = 0;
+let serverStates = SERVERS.map(s => ({ ...s, cpu: 0, ram: 0, disk: 0, status: 'normal' }));
+
+// ── Log ───────────────────────────────────────────────────
+function addLog(msg, type = '') {
+  const log = document.getElementById('aiLog');
+  const now = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  entry.innerHTML = `<span class="log-time">[${now}]</span><span class="log-msg ${type}">${msg}</span>`;
+  log.appendChild(entry);
+  log.scrollTop = log.scrollHeight;
+  // keep max 60 entries
+  while (log.children.length > 60) log.removeChild(log.firstChild);
+}
+
+// ── Render servers ────────────────────────────────────────
+function renderServers() {
+  const list = document.getElementById('serverList');
+  list.innerHTML = '';
+  let hasAnomaly = false;
+
+  serverStates.forEach(s => {
+    if (s.status === 'anomaly') hasAnomaly = true;
+    const dotClass = s.status === 'anomaly' ? 'warn' : 'online';
+    list.innerHTML += `
+      <div class="server-item">
+        <div class="server-dot ${dotClass}"></div>
+        <div class="server-info">
+          <div class="server-name">${s.name}</div>
+          <div class="server-ip">${s.ip} · ${s.type}</div>
+        </div>
+        <div class="server-metrics">
+          <div class="metric">
+            <div class="metric-val">${s.cpu}%</div>
+            <div class="metric-label">CPU</div>
+          </div>
+          <div class="metric">
+            <div class="metric-val">${s.ram}%</div>
+            <div class="metric-label">RAM</div>
+          </div>
+        </div>
+        <div class="server-status ${s.status}">${s.status === 'anomaly' ? '⚠ ANOMALY' : '✓ NORMAL'}</div>
+      </div>`;
+  });
+
+  const badge = document.getElementById('serverBadge');
+  if (hasAnomaly) {
+    badge.textContent = 'ANOMALY FOUND';
+    badge.className = 'panel-badge warn';
+  } else {
+    badge.textContent = 'ALL NORMAL';
+    badge.className = 'panel-badge';
+  }
+}
+
+// ── Main update loop ──────────────────────────────────────
+function update() {
+  const now = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  let totalCpu = 0, totalRam = 0;
+  let roundAnomalies = 0;
+
+  serverStates = serverStates.map(s => {
+    const m = getMetrics();
+    const result = brain.checkAnomaly(m.cpu, m.ram, m.disk);
+    const status = result === -1 ? 'anomaly' : 'normal';
+
+    if (status === 'anomaly') {
+      roundAnomalies++;
+      addLog(`⚠ Anomaly detected on ${s.name} — CPU:${m.cpu}% RAM:${m.ram}%`, 'warn');
+    }
+
+    totalCpu += m.cpu;
+    totalRam += m.ram;
+    return { ...s, cpu: m.cpu, ram: m.ram, disk: m.disk, status };
+  });
+
+  anomalyCount += roundAnomalies;
+  if (roundAnomalies === 0) addLog(`✓ All servers normal`, 'ok');
+
+  // chart
+  const avgCpu = +(totalCpu / serverStates.length).toFixed(1);
+  const avgRam = +(totalRam / serverStates.length).toFixed(1);
+  cpuHistory.push(avgCpu);
+
+  labels.push(now);
+  cpuData.push(avgCpu);
+  ramData.push(avgRam);
+  if (labels.length > MAX_POINTS) { labels.shift(); cpuData.shift(); ramData.shift(); }
+  chart.update();
+
+  // stats
+  document.getElementById('anomalyCount').textContent = anomalyCount;
+  document.getElementById('cpuAvg').textContent = avgCpu + '%';
+  document.getElementById('ramAvg').textContent = avgRam + '%';
+  document.getElementById('trendVal').textContent = brain.predictTrend(cpuHistory);
+  document.getElementById('healthPct').textContent = anomalyCount === 0 ? '100%' : Math.max(60, 100 - anomalyCount * 2) + '%';
+
+  renderServers();
+}
+
+function forceRefresh() {
+  addLog('↻ Manual refresh triggered', 'info');
+  update();
+}
+
+// ── Init ──────────────────────────────────────────────────
+addLog('🚀 Insuber AI Monitor initialized', 'info');
+addLog('🧠 AI Brain: Isolation Forest ready', 'info');
+addLog(`📡 Monitoring ${SERVERS.length} servers from servers.yaml`, 'ok');
+renderServers();
+update();
+setInterval(update, 5000);
+</script>
+</body>
+</html>

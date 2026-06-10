@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>⚙️ Admin Panel</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="container">
+  <h1>⚙️ Admin Panel</h1>
+
+  <div class="card">
+    <label>🔑 Admin Token</label>
+    <input type="password" id="token" placeholder="ใส่ token...">
+    <a href="/ai" style="display:inline-flex;align-items:center;gap:8px;margin-top:12px;padding:9px 16px;border-radius:8px;background:#00e5ff20;border:1px solid #00e5ff44;color:#00e5ff;font-size:0.9rem;text-decoration:none;transition:background 0.2s" onmouseover="this.style.background='#00e5ff33'" onmouseout="this.style.background='#00e5ff20'">🖥️ View Server Monitor</a>
+  </div>
+
+  <div class="card">
+    <div class="storage-label" id="storageLabel">กำลังโหลด...</div>
+    <div class="storage-bar"><div class="storage-fill" id="storageFill"></div></div>
+  </div>
+
+  <!-- Config -->
+  <div class="card">
+    <h2>🖥 ตั้งค่า Server</h2>
+    <div class="config-grid">
+      <label>📦 Storage สูงสุด (MB, 0=∞)</label>
+      <input type="number" id="cfgStorage" min="0">
+      <label>📄 ขนาดไฟล์สูงสุด (MB, 0=∞)</label>
+      <input type="number" id="cfgFile" min="0">
+    </div>
+    <button onclick="saveConfig()">💾 บันทึก</button>
+    <p id="cfgStatus"></p>
+  </div>
+
+  <!-- Folder -->
+  <div class="card">
+    <h2>📂 โฟลเดอร์</h2>
+    <div class="row-inline">
+      <input type="text" id="newFolder" placeholder="ชื่อโฟลเดอร์ใหม่">
+      <button onclick="createFolder()">➕ สร้าง</button>
+    </div>
+    <div class="folder-tabs" id="folderTabs" style="margin-top:12px"></div>
+  </div>
+
+  <!-- Upload -->
+  <div class="card">
+    <h2>📤 อัปโหลด</h2>
+    <p style="color:#888;font-size:.85rem">โฟลเดอร์: <strong id="currentFolderLabel" style="color:#0af">Root</strong></p>
+
+    <div class="drop-zone" id="dropZone">
+      <div class="drop-icon">📁</div>
+      <div>ลากไฟล์มาวางที่นี่ หรือ</div>
+      <label class="btn-pick">
+        เลือกไฟล์
+        <input type="file" id="filePicker" multiple style="display:none" onchange="onFilePick()">
+      </label>
+      <div style="font-size:.75rem;color:#555;margin-top:6px">รองรับไฟล์ขนาดใหญ่ได้ไม่จำกัด</div>
+    </div>
+
+    <!-- Queue -->
+    <div id="uploadQueue" style="margin-top:12px"></div>
+
+    <button id="btnUpload" onclick="startUpload()" style="display:none;margin-top:8px">⬆️ เริ่มอัปโหลด</button>
+  </div>
+
+  <!-- Files -->
+  <div class="card">
+    <h2>📋 ไฟล์ทั้งหมด</h2>
+    <div class="file-grid" id="fileGrid"></div>
+  </div>
+</div>
+
+<script>
+let currentFolder = '';
+let uploadFiles   = [];
+let uploading     = false;
+
+// ── Token ──
+function getToken() { return document.getElementById('token').value.trim(); }
+
+// ── Storage ──
+async function loadStorage() {
+  const r = await fetch('/storage-info').then(r => r.json());
+  const pct = r.limitMB > 0 ? r.usedPercent : 0;
+  document.getElementById('storageFill').style.width = Math.min(pct,100) + '%';
+  document.getElementById('storageFill').style.background = pct > 85 ? '#f44' : pct > 60 ? '#fa0' : '#0af';
+  document.getElementById('storageLabel').textContent = r.limitMB > 0
+    ? `💾 ${r.usedMB} MB / ${r.limitMB} MB (${r.usedPercent}%)`
+    : `💾 ใช้ไป ${r.usedMB} MB`;
+}
+
+// ── Config ──
+async function loadConfig() {
+  const tok = getToken(); if (!tok) return;
+  const cfg = await fetch('/config', { headers:{'x-admin-token':tok} }).then(r=>r.json());
+  if (cfg.error) return;
+  document.getElementById('cfgStorage').value = cfg.MAX_STORAGE_MB;
+  document.getElementById('cfgFile').value    = cfg.MAX_FILE_MB;
+}
+async function saveConfig() {
+  const tok = getToken(); if (!tok) return setCfgStatus('❌ ใส่ Token ก่อน');
+  const r = await fetch('/config', {
+    method:'POST',
+    headers:{'x-admin-token':tok,'Content-Type':'application/json'},
+    body: JSON.stringify({
+      maxStorageMB: +document.getElementById('cfgStorage').value,
+      maxFileMB:    +document.getElementById('cfgFile').value,
+    })
+  }).then(r=>r.json());
+  setCfgStatus(r.ok ? '✅ บันทึกแล้ว' : '❌ '+r.error);
+  loadStorage();
+}
+function setCfgStatus(m) { document.getElementById('cfgStatus').textContent = m; }
+
+// ── Folders ──
+async function loadFolders() {
+  const folders = await fetch('/folders').then(r=>r.json());
+  const tabs = document.getElementById('folderTabs');
+  tabs.innerHTML = '';
+  ['', ...folders].forEach(f => {
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:inline-flex;align-items:center;gap:2px;margin-bottom:6px';
+    const btn = document.createElement('button');
+    btn.className = 'tab-btn'+(f===currentFolder?' active':'');
+    btn.textContent = f==='' ? '🏠 Root' : '📂 '+f;
+    btn.onclick = () => { currentFolder=f; loadFolders(); loadFiles(); updateLabel(); };
+    wrap.appendChild(btn);
+    if (f!=='') {
+      const del = document.createElement('button');
+      del.textContent='🗑'; del.title='ลบโฟลเดอร์';
+      del.style.cssText='padding:4px 6px;background:#c00;border:none;color:#fff;cursor:pointer;border-radius:4px';
+      del.onclick=()=>deleteFolder(f);
+      wrap.appendChild(del);
+    }
+    tabs.appendChild(wrap);
+  });
+}
+function updateLabel() {
+  document.getElementById('currentFolderLabel').textContent = currentFolder || 'Root';
+}
+async function createFolder() {
+  const tok=getToken(); if (!tok) return;
+  const name=document.getElementById('newFolder').value.trim(); if (!name) return;
+  const r=await fetch('/folder',{method:'POST',headers:{'x-admin-token':tok,'Content-Type':'application/json'},body:JSON.stringify({name})}).then(r=>r.json());
+  if (r.ok) { document.getElementById('newFolder').value=''; loadFolders(); }
+  else alert('❌ '+r.error);
+}
+async function deleteFolder(name) {
+  if (!confirm(`ลบโฟลเดอร์ "${name}" ?`)) return;
+  const r=await fetch('/folder/'+encodeURIComponent(name),{method:'DELETE',headers:{'x-admin-token':getToken()}}).then(r=>r.json());
+  if (r.ok) { if(currentFolder===name) currentFolder=''; loadFolders(); loadFiles(); }
+  else alert('❌ '+r.error);
+}
+
+// ── Drag & Drop ──
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  addFiles([...e.dataTransfer.files]);
+});
+function onFilePick() {
+  addFiles([...document.getElementById('filePicker').files]);
+  document.getElementById('filePicker').value = '';
+}
+function addFiles(files) {
+  files.forEach(f => uploadFiles.push({ file:f, status:'pending', xhr:null }));
+  renderQueue();
+  document.getElementById('btnUpload').style.display = uploadFiles.length ? 'inline-block' : 'none';
+}
+function renderQueue() {
+  const q = document.getElementById('uploadQueue');
+  q.innerHTML = '';
+  uploadFiles.forEach((item, i) => {
+    const row = document.createElement('div');
+    row.className = 'queue-row';
+    row.id = 'qrow-'+i;
+    const icon = item.status==='done' ? '✅' : item.status==='error' ? '❌' : item.status==='uploading' ? '⏳' : '📄';
+    row.innerHTML = `
+      <span class="q-icon">${icon}</span>
+      <span class="q-name" title="${item.file.name}">${item.file.name}</span>
+      <span class="q-size">${fmtSize(item.file.size)}</span>
+      <div class="q-bar-wrap"><div class="q-bar" id="qbar-${i}"></div></div>
+      <span class="q-pct" id="qpct-${i}">${item.status==='done'?'100%':item.status==='pending'?'—':''}</span>
+      ${item.status==='pending'?`<button class="q-del" onclick="removeFromQueue(${i})">✕</button>`:''}
+    `;
+    q.appendChild(row);
+  });
+}
+function removeFromQueue(i) {
+  uploadFiles.splice(i, 1);
+  renderQueue();
+  document.getElementById('btnUpload').style.display = uploadFiles.length ? 'inline-block' : 'none';
+}
+
+// ── Upload ──
+async function startUpload() {
+  const tok = getToken();
+  if (!tok) return alert('❌ ใส่ Token ก่อน');
+  if (uploading) return;
+  uploading = true;
+  document.getElementById('btnUpload').disabled = true;
+
+  for (let i = 0; i < uploadFiles.length; i++) {
+    const item = uploadFiles[i];
+    if (item.status !== 'pending') continue;
+    await uploadOne(item, i, tok);
+  }
+
+  uploading = false;
+  document.getElementById('btnUpload').disabled = false;
+  loadFiles(); loadStorage();
+
+  // ลบรายการที่ done ออกหลัง 3 วิ
+  setTimeout(() => {
+    uploadFiles = uploadFiles.filter(f => f.status !== 'done');
+    renderQueue();
+    document.getElementById('btnUpload').style.display = uploadFiles.length ? 'inline-block' : 'none';
+  }, 3000);
+}
+
+function uploadOne(item, idx, tok) {
+  return new Promise(resolve => {
+    item.status = 'uploading';
+    renderQueue();
+
+    const xhr = new XMLHttpRequest();
+    item.xhr  = xhr;
+
+    const url = '/upload' + (currentFolder ? '?folder='+encodeURIComponent(currentFolder) : '');
+    xhr.open('POST', url, true);
+    xhr.setRequestHeader('x-admin-token', tok);
+    xhr.setRequestHeader('x-filename', encodeURIComponent(item.file.name));
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+
+    xhr.upload.onprogress = e => {
+      if (!e.lengthComputable) return;
+      const pct = (e.loaded / e.total * 100).toFixed(1);
+      const bar = document.getElementById('qbar-'+idx);
+      const pctEl = document.getElementById('qpct-'+idx);
+      if (bar) bar.style.width = pct + '%';
+      if (pctEl) pctEl.textContent = pct + '%';
+    };
+
+    xhr.onload = () => {
+      try { const r = JSON.parse(xhr.responseText); item.status = r.ok ? 'done' : 'error'; }
+      catch { item.status = 'error'; }
+      renderQueue(); resolve();
+    };
+    xhr.onerror = () => { item.status = 'error'; renderQueue(); resolve(); };
+
+    xhr.send(item.file);
+  });
+}
+
+// ── Files ──
+async function loadFiles() {
+  const url = '/files'+(currentFolder?'?folder='+encodeURIComponent(currentFolder):'');
+  const files = await fetch(url).then(r=>r.json());
+  const grid = document.getElementById('fileGrid');
+  grid.innerHTML = '';
+  if (!files.length) { grid.innerHTML='<p class="empty">ไม่มีไฟล์</p>'; return; }
+  files.forEach(f => {
+    const isImg = /\.(jpg|jpeg|png|gif|webp|svg)$/i.test(f.name);
+    const rawUrl = `/uploads/${f.folder?f.folder+'/':''}${encodeURIComponent(f.name)}`;
+    const dlUrl  = `/download/${encodeURIComponent(f.name)}`+(f.folder?`?folder=${encodeURIComponent(f.folder)}`:'');
+    const card = document.createElement('div');
+    card.className = 'file-card';
+    card.innerHTML = `
+      ${isImg?`<img src="${rawUrl}" class="thumb">`:'<div class="file-icon">📄</div>'}
+      <div class="file-name" title="${f.name}">${f.name}</div>
+      <div class="file-meta">${fmtSize(f.size)} · ${fmtDate(f.mtime)}</div>
+      <div class="file-actions">
+        <a href="${dlUrl}" class="btn-dl">⬇️</a>
+        <button class="btn-copy" onclick="copyLink('${location.origin}${dlUrl}')">📋</button>
+        <button class="btn-del" onclick="deleteFile('${f.name}','${f.folder}')">🗑</button>
+      </div>`;
+    grid.appendChild(card);
+  });
+}
+async function deleteFile(name, folder) {
+  if (!confirm(`ลบ "${name}" ?`)) return;
+  const url='/delete/'+encodeURIComponent(name)+(folder?'?folder='+encodeURIComponent(folder):'');
+  await fetch(url,{method:'DELETE',headers:{'x-admin-token':getToken()}});
+  loadFiles(); loadStorage();
+}
+
+// ── Helpers ──
+function copyLink(url) {
+  navigator.clipboard.writeText(url).then(()=>toast('✅ คัดลอกแล้ว'));
+}
+function toast(msg) {
+  const t=document.createElement('div'); t.className='toast'; t.textContent=msg;
+  document.body.appendChild(t); setTimeout(()=>t.remove(),2000);
+}
+function fmtSize(b) {
+  if (b<1024) return b+' B';
+  if (b<1048576) return (b/1024).toFixed(1)+' KB';
+  if (b<1073741824) return (b/1048576).toFixed(2)+' MB';
+  return (b/1073741824).toFixed(2)+' GB';
+}
+function fmtDate(d) {
+  const dt=new Date(d);
+  return dt.toLocaleDateString('th-TH')+' '+dt.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
+}
+
+document.getElementById('token').addEventListener('change', ()=>{ loadConfig(); loadFiles(); loadFolders(); });
+loadStorage(); loadFolders(); loadFiles();
+</script>
+</body>
+</html>
